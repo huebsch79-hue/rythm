@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>쿵짝짝 3박자 교육 앱</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: #f0f8ff;
+            overflow: hidden; /* 태블릿 화면 스크롤 방지 */
+            touch-action: none; /* 제스처 확대 방지 */
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #333;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        .drum-pad-container {
+            display: flex;
+            gap: 20px;
+            width: 90%;
+            max-width: 800px;
+            height: 50vh;
+        }
+
+        .pad {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 20px;
+            font-size: 4rem;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+            transition: transform 0.1s, box-shadow 0.1s;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .pad:active, .pad.active {
+            transform: scale(0.95) translateY(10px);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .pad-kung {
+            background: linear-gradient(145deg, #ff6b6b, #c0392b);
+        }
+
+        .pad-jjak {
+            background: linear-gradient(145deg, #feca57, #e67e22);
+        }
+
+        .pad span {
+            font-size: 1.5rem;
+            margin-top: 10px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🥁 쿵짝짝 리듬 놀이 🪇</h1>
+
+    <div class="drum-pad-container">
+        <div class="pad pad-kung" id="pad1">
+            쿵
+            <span>(큰 북)</span>
+        </div>
+        <div class="pad pad-jjak" id="pad2">
+            짝
+            <span>(탬버린)</span>
+        </div>
+        <div class="pad pad-jjak" id="pad3">
+            짝
+            <span>(탬버린)</span>
+        </div>
+    </div>
+
+    <script>
+        // 오디오 컨텍스트 초기화
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // 큰 북(쿵) 소리 생성 함수 - 묵직한 저음
+        function playKung() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            osc.type = 'sine';
+            
+            // 주파수 설정 (낮은 음에서 더 낮은 음으로 빠르게 떨어짐)
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+            
+            // 볼륨 설정 (점점 작아짐)
+            gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+            
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        // 탬버린(짝) 소리 생성 함수 - 찰랑거리는 백색 소음
+        function playJjak() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const bufferSize = audioCtx.sampleRate * 0.2; // 0.2초 길이
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            
+            // 백색 소음 생성
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            
+            // 탬버린의 금속성 소리를 위해 고음역대 통과 필터 적용
+            const bandpass = audioCtx.createBiquadFilter();
+            bandpass.type = 'bandpass';
+            bandpass.frequency.value = 6000;
+            
+            const gainNode = audioCtx.createGain();
+            
+            // 볼륨 설정 (매우 짧고 경쾌하게 끊어짐)
+            gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+            
+            noise.connect(bandpass);
+            bandpass.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            noise.start(audioCtx.currentTime);
+        }
+
+        // 이벤트 리스너 등록 함수 (터치 및 마우스 클릭 동시 지원)
+        function addPadEvents(padId, playSound) {
+            const pad = document.getElementById(padId);
+            
+            const triggerSound = (e) => {
+                e.preventDefault(); // 더블 탭 확대 방지
+                playSound();
+                pad.classList.add('active');
+                setTimeout(() => pad.classList.remove('active'), 100);
+            };
+
+            pad.addEventListener('touchstart', triggerSound);
+            pad.addEventListener('mousedown', triggerSound);
+        }
+
+        // 각 패드에 소리 연결
+        addPadEvents('pad1', playKung);
+        addPadEvents('pad2', playJjak);
+        addPadEvents('pad3', playJjak);
+    </script>
+</body>
+</html>
